@@ -45,9 +45,10 @@ export function renderHero() {
   const seasonNote = seasonal('mx', t, tz) < 0.25
     ? `${MONTHS[m - 1]} is low season; arrivals usually build from March and peak around ${MONTHS[peakM]}.`
     : seasonal('mx', t, tz) > 0.6 ? `${MONTHS[m - 1]} is peak season across the Caribbean.` : `${MONTHS[m - 1]} sits on the shoulder of the season.`;
-  document.getElementById('finding-sub').textContent = worst === best
+  const offline = state.status.wx === 'model' ? 'Live forecasts are unreachable, so these figures are a seasonal estimate. ' : '';
+  document.getElementById('finding-sub').textContent = offline + (worst === best
     ? seasonNote
-    : `${worst.s.name} is the one to watch: ${worst.d.level.name.toLowerCase()}, peaking at ${Math.round(worst.d.max)} with ${windPhrase(worst.d.noon)}. ${seasonNote}`;
+    : `${worst.s.name} is the one to watch: ${worst.d.level.name.toLowerCase()}, peaking at ${Math.round(worst.d.max)} with ${windPhrase(worst.d.noon)}. ${seasonNote}`);
   const ranked = [...rows].sort((a, b) => a.h.score - b.h.score);
   document.getElementById('rank').innerHTML = ranked.map((r, i) => {
     const wk = weekOf(r.s.id);
