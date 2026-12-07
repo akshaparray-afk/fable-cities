@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#05191d" />
+    <meta name="description" content="Live sargassum seaweed monitor for Hilton Cancún, Punta Cana and Tulum: beaching index, 7-day outlook, satellite imagery and live cams." />
+    <title>Tideline · Sargassum Watch</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2305191d'/%3E%3Cpath d='M4 21c4-3 8 3 12 0s8 3 12 0' stroke='%232ad4c4' stroke-width='2.4' fill='none' stroke-linecap='round'/%3E%3Ccircle cx='12' cy='12' r='3' fill='%23e0a43a'/%3E%3Ccircle cx='19' cy='9' r='2.2' fill='%23e0a43a'/%3E%3Ccircle cx='21' cy='14.5' r='1.7' fill='%23e0a43a'/%3E%3C/svg%3E" />
+  </head>
+  <body>
+    <a class="skip" href="#detail">Skip to beach details</a>
+    <header class="top">
+      <a class="brand" href="#" aria-label="Tideline home">
+        <svg viewBox="0 0 40 40" aria-hidden="true"><path d="M4 26c5-4 10 4 16 0s11 4 16 0" stroke="currentColor" stroke-width="3" fill="none" stroke-linecap="round"/><circle cx="15" cy="14" r="4" fill="#e0a43a"/><circle cx="24" cy="10" r="2.8" fill="#e0a43a"/><circle cx="26.5" cy="17.5" r="2.2" fill="#e0a43a"/></svg>
+        <span><b>Tideline</b><small>Sargassum watch</small></span>
+      </a>
+      <nav class="tabs" id="tabs" aria-label="Beaches"></nav>
+      <div class="top-tools">
+        <button class="pill status" id="status-pill" type="button" title="Data sources">Connecting…</button>
+        <button class="pill" id="units" type="button" aria-label="Switch units">km/h · m</button>
+        <button class="pill icon" id="refresh" type="button" aria-label="Refresh data"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v4h-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      </div>
+    </header>
+
+    <main>
+      <section class="hero band">
+        <div class="hero-head">
+          <div class="hero-text">
+            <h1 id="finding">Reading the sea off Cancún, Punta Cana and Tulum…</h1>
+            <p class="lede" id="finding-sub">Loading live wind, wave, current and satellite data.</p>
+          </div>
+          <ol class="rank" id="rank" aria-label="Beaches ranked by sargassum index"></ol>
+        </div>
+        <div class="hero-fig">
+          <div class="fig3d" id="hero"></div>
+          <div class="hud tl">
+            <div class="compass" id="compass" aria-hidden="true"><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="29" fill="none" stroke="currentColor" stroke-opacity=".25"/><text x="32" y="11" text-anchor="middle">N</text><g id="compass-arrow"><path d="M32 14 l6 22 h-12z" fill="#e0a43a"/><rect x="30.5" y="34" width="3" height="16" rx="1.5" fill="#e0a43a" opacity=".6"/></g></svg></div>
+            <div class="hud-wind">
+              <div id="hud-wind">Trade winds</div>
+              <div class="legend"><span><i class="dot raft"></i>Sargassum raft</span><span><i class="dot beached"></i>Beached</span><span>Replay 1&nbsp;s ≈ 6&nbsp;h</span></div>
+            </div>
+          </div>
+          <div class="hud tr">
+            <div class="seg" role="group" aria-label="Map style">
+              <button type="button" id="v-sat" aria-pressed="true">Satellite</button>
+              <button type="button" id="v-chart" aria-pressed="false">Chart</button>
+            </div>
+            <button class="pill" type="button" id="v-reset">Whole region</button>
+          </div>
+          <div class="hud br coords" id="coords" aria-hidden="true"></div>
+          <div class="fig-fallback" id="hero-fallback" hidden>3D view needs WebGL. Everything else below works without it.</div>
+          <div class="scrub" id="scrub">
+            <button class="play" id="play" type="button" aria-label="Play forecast" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z" fill="currentColor"/></svg></button>
+            <div class="scrub-meta">
+              <label for="time">Forecast</label>
+              <output id="time-label">Now</output>
+              <button class="link" id="now" type="button" hidden>Back to now</button>
+            </div>
+            <div class="scrub-track">
+              <input type="range" id="time" min="0" max="167" step="1" value="0" />
+              <div class="scrub-days" id="scrub-days" aria-hidden="true"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="cards band" id="cards" aria-label="Beaches"></section>
+
+      <section class="detail band" id="detail" aria-live="polite">
+        <header class="detail-head" id="detail-head"></header>
+        <div class="grid">
+          <article class="panel map-panel">
+            <header class="p-head">
+              <h2>From orbit</h2>
+              <div class="seg" role="group" aria-label="Imagery" id="layers"></div>
+            </header>
+            <div class="map-wrap">
+              <div id="map" class="map"></div>
+              <div class="map-tools">
+                <label class="chk"><input type="checkbox" id="afai-on" checked /> Sargassum detections (AFAI, 7-day)</label>
+                <label class="chk"><input type="checkbox" id="labels-on" checked /> Place names</label>
+              </div>
+              <div class="map-note" id="map-note" hidden></div>
+            </div>
+            <div class="days">
+              <button class="play sm" id="lapse" type="button" aria-label="Play satellite time-lapse"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z" fill="currentColor"/></svg></button>
+              <input type="range" id="img-day" min="-14" max="0" step="1" value="0" aria-label="Imagery date" />
+              <output id="img-date"></output>
+              <a id="worldview" target="_blank" rel="noopener" class="link">Open in NASA Worldview ↗</a>
+            </div>
+          </article>
+
+          <article class="panel twin-panel">
+            <header class="p-head">
+              <h2>Beach twin</h2>
+              <p class="p-sub" id="twin-sub">Conditions redrawn in 3D</p>
+            </header>
+            <div class="twin">
+              <div class="fig3d" id="twin"></div>
+              <div class="twin-hud" id="twin-hud"></div>
+            </div>
+          </article>
+
+          <article class="panel chart-panel">
+            <header class="p-head">
+              <h2 id="chart-title">Seven-day outlook</h2>
+              <div class="chart-key">
+                <span><i class="sw idx"></i>Beaching index</span>
+                <span><i class="sw wind"></i>Onshore wind</span>
+                <span><i class="sw wave"></i>Wave height</span>
+              </div>
+            </header>
+            <div class="fig chart" id="chart"></div>
+          </article>
+
+          <article class="panel drivers-panel">
+            <header class="p-head"><h2>What's driving it</h2><p class="p-sub" id="drivers-when"></p></header>
+            <div id="drivers"></div>
+          </article>
+
+          <article class="panel cams-panel">
+            <header class="p-head"><h2>Live cams</h2><p class="p-sub">Beach webcams near the site</p></header>
+            <div id="cams"></div>
+          </article>
+
+          <article class="panel season-panel">
+            <header class="p-head"><h2 id="season-title">Season</h2><p class="p-sub" id="season-sub"></p></header>
+            <div class="fig season" id="season"></div>
+          </article>
+        </div>
+      </section>
+
+      <section class="week band" aria-labelledby="week-title">
+        <header class="sec-head">
+          <h2 id="week-title">Plan the week</h2>
+          <p>Peak daytime index for each beach, 07:00 to 18:00 local time. Tap a day to replay it.</p>
+        </header>
+        <div class="scroll"><div class="week-grid" id="week"></div></div>
+      </section>
+
+      <section class="method band" id="method" aria-labelledby="method-title">
+        <header class="sec-head"><h2 id="method-title">How Tideline reads the sea</h2></header>
+        <div class="method-grid">
+          <div>
+            <h3>The beaching index</h3>
+            <p>Sargassum lands when there is weed offshore <em>and</em> something pushes it in. Tideline scores both every hour for seven days.</p>
+            <p><b>Supply</b> comes from satellite detections of floating algae (NOAA/USF AFAI) in a 50&nbsp;km box upwind of each beach. When clouds or outages hide the satellite it falls back to the seasonal norm for that coast.</p>
+            <p><b>Transport</b> adds the onshore parts of the wind, the surface current and the swell for each beach's own orientation, so the same easterly trade wind counts fully at east-facing Tulum and less at north-east-facing Bávaro.</p>
+            <p>Weed already on the sand lingers, so the index keeps an 18-hour memory, and reef-sheltered lagoons are damped.</p>
+          </div>
+          <div>
+            <h3>The semáforo</h3>
+            <ul class="levels" id="levels"></ul>
+          </div>
+          <div>
+            <h3>Sources and freshness</h3>
+            <ul class="sources" id="sources"></ul>
+            <p class="fine">Tideline is an independent estimate, not an official forecast. For the day's official reading check the <a href="https://sargassummonitoring.com/" target="_blank" rel="noopener">Sargassum Monitoring</a> network, the Quintana Roo semáforo and <a href="https://optics.marine.usf.edu/projects/saws.html" target="_blank" rel="noopener">USF Sargassum Watch</a>.</p>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="foot band">
+      <span>Tideline · Coastline © Natural Earth · Imagery © NASA GIBS, Esri, Maxar, Earthstar Geographics · Forecasts © Open-Meteo (CC BY 4.0) · Sargassum detections NOAA AOML / USF</span>
+    </footer>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
