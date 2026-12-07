@@ -76,6 +76,7 @@ export function refreshOrbits(root) {
       im.addEventListener('load', () => im.classList.add('ok'), { once: true });
       im.addEventListener('error', () => {
         if (im.dataset.fb) { im.src = im.dataset.fb; im.dataset.fb = ''; o.querySelector('.cap').textContent = 'Esri World Imagery'; }
+        else { im.remove(); if (!o.querySelector('img')) o.querySelector('.cap').textContent = 'Satellite imagery unreachable'; }
       });
     });
   }

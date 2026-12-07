@@ -9,7 +9,8 @@
     "build": "vite build",
     "preview": "vite preview --host 127.0.0.1 --port 5191",
     "coast": "node scripts/build-coast.mjs",
-    "shot": "node scripts/shot.mjs"
+    "shot": "node scripts/shot.mjs",
+    "build:artifact": "vite build --mode artifact"
   },
   "license": "MIT",
   "dependencies": {
