@@ -1,11 +1,10 @@
 // Site cards: today's satellite pass behind each card, the live index gauge,
 // the conditions that matter for weed and a seven-day strip.
-import { SITES } from '../config.js';
+import { SITES, LEVELS } from '../config.js';
 import { state, coordsOf, current, now, selectSite } from '../data/store.js';
 import { fmtSpeed, fmtHeight, fmtTemp, fmtDir, fmtDay, dayKey, esc, utcDate, fmtDate } from '../lib/format.js';
-import { tileXY } from '../lib/geo.js';
-
-const ARC = 270, RADIUS = 46, CIRC = 2 * Math.PI * RADIUS, LEN = (CIRC * ARC) / 360;
+import { tileXY, mercY } from '../lib/geo.js';
+import coast from '../data/coast.json';
 
 export function imageryDate(offsetDays = 0) {
   const n = new Date();
@@ -29,6 +28,28 @@ function orbitTiles(c) {
   return html + '</div>';
 }
 
+// The same framing drawn as a small chart from the coastline data. It sits under
+// the satellite tiles and shows through when imagery cannot load.
+function chartSvg(c) {
+  const k = (256 * 2 ** 8) / 360, W = 560, H = 220, my0 = mercY(c.lat);
+  const span = W / 2 / k + 0.3;
+  const px = (lo) => (W / 2 + (lo - c.lon) * k).toFixed(1);
+  const py = (la) => (H / 2 - (mercY(la) - my0) * k).toFixed(1);
+  let d = '';
+  for (const r of coast.rings) {
+    if (!r.some(([lo, la]) => Math.abs(lo - c.lon) < span && Math.abs(la - c.lat) < span)) continue;
+    d += 'M' + r.map(([lo, la]) => `${px(lo)},${py(la)}`).join('L') + 'Z';
+  }
+  let grid = '';
+  for (let lo = Math.ceil((c.lon - span) * 2) / 2; lo < c.lon + span; lo += 0.5) grid += `<line x1="${px(lo)}" x2="${px(lo)}" y1="0" y2="${H}"/>`;
+  for (let la = Math.ceil((c.lat - 1) * 2) / 2; la < c.lat + 1; la += 0.5) grid += `<line x1="0" x2="${W}" y1="${py(la)}" y2="${py(la)}"/>`;
+  return `<svg class="chart-bg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <rect width="${W}" height="${H}" fill="#f4f9f8"/><g stroke="#2b5a74" stroke-opacity=".18" stroke-width=".8">${grid}</g>
+    <path d="${d}" fill="none" stroke="#d6ece8" stroke-width="22" stroke-linejoin="round"/>
+    <path d="${d}" fill="none" stroke="#b9ded8" stroke-width="8" stroke-linejoin="round"/>
+    <path d="${d}" fill="#efe4c6" stroke="#0c2a33" stroke-width="1.1" stroke-linejoin="round"/></svg>`;
+}
+
 function arrowSvg(rot, cls) {
   return `<svg class="arrow ${cls}" viewBox="0 0 16 16" style="transform:rotate(${rot}deg)" aria-hidden="true"><path d="M8 1.5l4.5 9H9.2V14.5H6.8V10.5H3.5z" fill="currentColor"/></svg>`;
 }
@@ -36,22 +57,13 @@ function arrowSvg(rot, cls) {
 export function renderCards(root) {
   root.innerHTML = SITES.map((s) => `
     <article class="card" data-site="${s.id}" tabindex="0" role="button" aria-label="Show ${esc(s.name)} details">
+      <header class="card-top"><h3>${esc(s.name)}</h3><p data-k="place"></p></header>
       <div class="orbit" data-orbit></div>
       <div class="card-body">
-        <div class="card-top">
-          <div><h3>${esc(s.name)}</h3><p data-k="place"></p></div>
-          <span class="chip" data-k="chip"></span>
-        </div>
-        <div class="card-mid">
-          <div class="gauge">
-            <svg viewBox="0 0 112 112" aria-hidden="true">
-              <circle class="trk" cx="56" cy="56" r="${RADIUS}" fill="none" stroke-width="9" stroke-linecap="round" stroke-dasharray="${LEN} ${CIRC}"/>
-              <circle class="val" data-k="arc" cx="56" cy="56" r="${RADIUS}" fill="none" stroke-width="9" stroke-linecap="round" stroke-dasharray="${LEN} ${CIRC}" stroke-dashoffset="${LEN}"/>
-            </svg>
-            <div class="g-num"><b data-k="score">–</b><span>of 100</span></div>
-          </div>
-          <dl class="metrics" data-k="metrics"></dl>
-        </div>
+        <div class="card-score"><b data-k="score">–</b><div><span class="lv" data-k="lv"></span><span class="es" data-k="es"></span></div></div>
+        <div class="scale" data-k="scale" aria-hidden="true">${LEVELS.map((l) => `<i style="--c:${l.color}"></i>`).join('')}<em></em></div>
+        <div class="scale-num" aria-hidden="true"><span>0</span><span>Beaching index</span><span>100</span></div>
+        <dl class="metrics" data-k="metrics"></dl>
         <div class="strip" data-k="strip"></div>
         <p class="card-advice" data-k="advice"></p>
       </div>
@@ -70,13 +82,13 @@ export function refreshOrbits(root) {
     const key = `${c.lat},${c.lon},${utcDate(imageryDate())}`;
     if (o.dataset.key === key) continue;
     o.dataset.key = key;
-    o.innerHTML = orbitTiles(c) + `<span class="pin"></span><span class="cap">NASA VIIRS · ${fmtDate(imageryDate(), 'UTC')}</span>`;
+    o.innerHTML = chartSvg(c) + orbitTiles(c) + `<span class="pin"></span><span class="cap">NASA VIIRS true colour, ${fmtDate(imageryDate(), 'UTC')}</span>`;
     o.style.setProperty('--c', s.hue);
     o.querySelectorAll('img').forEach((im) => {
       im.addEventListener('load', () => im.classList.add('ok'), { once: true });
       im.addEventListener('error', () => {
         if (im.dataset.fb) { im.src = im.dataset.fb; im.dataset.fb = ''; o.querySelector('.cap').textContent = 'Esri World Imagery'; }
-        else { im.remove(); if (!o.querySelector('img')) o.querySelector('.cap').textContent = 'Satellite imagery unreachable'; }
+        else { im.remove(); if (!o.querySelector('img')) o.querySelector('.cap').textContent = 'Chart view; satellite imagery unreachable'; }
       });
     });
   }
@@ -93,9 +105,13 @@ export function updateCards(root) {
     el.style.setProperty('--c', lv.color);
     el.setAttribute('aria-current', String(state.siteId === s.id));
     el.querySelector('[data-k=place]').textContent = s.variants ? c.label.replace('Hilton Cancún', '').replace(/^[,\s]+/, '') || s.place : s.place;
-    el.querySelector('[data-k=chip]').innerHTML = `<i></i>${lv.name} · ${lv.es}`;
+    el.style.setProperty('--ci', lv.ink);
+    el.querySelector('[data-k=lv]').textContent = lv.name;
+    el.querySelector('[data-k=es]').textContent = `${lv.es} · ${state.t ? 'at the selected hour' : 'right now'}`;
     el.querySelector('[data-k=score]').textContent = Math.round(h.score);
-    el.querySelector('[data-k=arc]').setAttribute('stroke-dashoffset', String(LEN * (1 - h.score / 100)));
+    const sc = el.querySelector('[data-k=scale]');
+    sc.querySelectorAll('i').forEach((i, k) => i.classList.toggle('on', LEVELS[k] === lv));
+    sc.style.setProperty('--x', `${Math.min(100, Math.max(0, h.score))}%`);
     const on = h.onWind > 2, off = h.onWind < -2;
     el.querySelector('[data-k=metrics]').innerHTML = `
       <div><dt>Wind from ${fmtDir(h.windDir)}</dt><dd class="${on ? 'on-shore' : off ? 'off-shore' : ''}">${arrowSvg(h.windDir + 180, '')}${fmtSpeed(h.windSpd)}<small>${on ? 'onshore' : off ? 'offshore' : 'cross-shore'}</small></dd></div>

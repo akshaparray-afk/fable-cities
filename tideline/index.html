@@ -3,16 +3,16 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#05191d" />
+    <meta name="theme-color" content="#0c2a33" />
     <meta name="description" content="Live sargassum seaweed monitor for Hilton Cancún, Punta Cana and Tulum: beaching index, 7-day outlook, satellite imagery and live cams." />
     <title>Tideline · Sargassum Watch</title>
-    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2305191d'/%3E%3Cpath d='M4 21c4-3 8 3 12 0s8 3 12 0' stroke='%232ad4c4' stroke-width='2.4' fill='none' stroke-linecap='round'/%3E%3Ccircle cx='12' cy='12' r='3' fill='%23e0a43a'/%3E%3Ccircle cx='19' cy='9' r='2.2' fill='%23e0a43a'/%3E%3Ccircle cx='21' cy='14.5' r='1.7' fill='%23e0a43a'/%3E%3C/svg%3E" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230c2a33'/%3E%3Cpath d='M4 21c4-3 8 3 12 0s8 3 12 0' stroke='%23ffffff' stroke-width='2.4' fill='none' stroke-linecap='round'/%3E%3Ccircle cx='12' cy='12' r='3' fill='%23c9922e'/%3E%3Ccircle cx='19' cy='9' r='2.2' fill='%23c9922e'/%3E%3Ccircle cx='21' cy='14.5' r='1.7' fill='%23c9922e'/%3E%3C/svg%3E" />
   </head>
   <body>
     <a class="skip" href="#detail">Skip to beach details</a>
     <header class="top">
       <a class="brand" href="#" aria-label="Tideline home">
-        <svg viewBox="0 0 40 40" aria-hidden="true"><path d="M4 26c5-4 10 4 16 0s11 4 16 0" stroke="currentColor" stroke-width="3" fill="none" stroke-linecap="round"/><circle cx="15" cy="14" r="4" fill="#e0a43a"/><circle cx="24" cy="10" r="2.8" fill="#e0a43a"/><circle cx="26.5" cy="17.5" r="2.2" fill="#e0a43a"/></svg>
+        <svg viewBox="0 0 40 40" aria-hidden="true"><path d="M4 26c5-4 10 4 16 0s11 4 16 0" stroke="currentColor" stroke-width="3" fill="none" stroke-linecap="round"/><circle cx="15" cy="14" r="4" fill="#c9922e"/><circle cx="24" cy="10" r="2.8" fill="#c9922e"/><circle cx="26.5" cy="17.5" r="2.2" fill="#c9922e"/></svg>
         <span><b>Tideline</b><small>Sargassum watch</small></span>
       </a>
       <nav class="tabs" id="tabs" aria-label="Beaches"></nav>
@@ -35,16 +35,16 @@
         <div class="hero-fig">
           <div class="fig3d" id="hero"></div>
           <div class="hud tl">
-            <div class="compass" id="compass" aria-hidden="true"><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="29" fill="none" stroke="currentColor" stroke-opacity=".25"/><text x="32" y="11" text-anchor="middle">N</text><g id="compass-arrow"><path d="M32 14 l6 22 h-12z" fill="#e0a43a"/><rect x="30.5" y="34" width="3" height="16" rx="1.5" fill="#e0a43a" opacity=".6"/></g></svg></div>
-            <div class="hud-wind">
+            <div class="compass" id="compass" aria-hidden="true"><svg viewBox="0 0 74 74" id="rose"></svg></div>
+            <div class="hud-wind note">
               <div id="hud-wind">Trade winds</div>
               <div class="legend"><span><i class="dot raft"></i>Sargassum raft</span><span><i class="dot beached"></i>Beached</span><span>Replay 1&nbsp;s ≈ 6&nbsp;h</span></div>
             </div>
           </div>
           <div class="hud tr">
             <div class="seg" role="group" aria-label="Map style">
-              <button type="button" id="v-sat" aria-pressed="true">Satellite</button>
-              <button type="button" id="v-chart" aria-pressed="false">Chart</button>
+              <button type="button" id="v-chart" aria-pressed="true">Chart</button>
+              <button type="button" id="v-sat" aria-pressed="false">Satellite</button>
             </div>
             <button class="pill" type="button" id="v-reset">Whole region</button>
           </div>
@@ -72,7 +72,7 @@
         <div class="grid">
           <article class="panel map-panel">
             <header class="p-head">
-              <h2>From orbit</h2>
+              <h2>Satellite view</h2>
               <div class="seg" role="group" aria-label="Imagery" id="layers"></div>
             </header>
             <div class="map-wrap">
@@ -93,7 +93,7 @@
 
           <article class="panel twin-panel">
             <header class="p-head">
-              <h2>Beach twin</h2>
+              <h2>The beach in 3D</h2>
               <p class="p-sub" id="twin-sub">Conditions redrawn in 3D</p>
             </header>
             <div class="twin">
@@ -105,22 +105,18 @@
           <article class="panel chart-panel">
             <header class="p-head">
               <h2 id="chart-title">Seven-day outlook</h2>
-              <div class="chart-key">
-                <span><i class="sw idx"></i>Beaching index</span>
-                <span><i class="sw wind"></i>Onshore wind</span>
-                <span><i class="sw wave"></i>Wave height</span>
-              </div>
+              <p class="p-sub">Tap or click any hour to replay it</p>
             </header>
             <div class="fig chart" id="chart"></div>
           </article>
 
           <article class="panel drivers-panel">
-            <header class="p-head"><h2>What's driving it</h2><p class="p-sub" id="drivers-when"></p></header>
+            <header class="p-head"><h2>What's pushing weed ashore</h2><p class="p-sub" id="drivers-when"></p></header>
             <div id="drivers"></div>
           </article>
 
           <article class="panel cams-panel">
-            <header class="p-head"><h2>Live cams</h2><p class="p-sub">Beach webcams near the site</p></header>
+            <header class="p-head"><h2>Live beach cams</h2><p class="p-sub">Open in a new tab</p></header>
             <div id="cams"></div>
           </article>
 

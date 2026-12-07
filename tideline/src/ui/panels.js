@@ -53,7 +53,7 @@ export function renderHero() {
   document.getElementById('rank').innerHTML = ranked.map((r, i) => {
     const wk = weekOf(r.s.id);
     const bd = wk.reduce((a, b) => (b.max < a.max ? b : a), wk[0]);
-    return `<li data-site="${r.s.id}" style="--c:${r.h.level.color};--w:${Math.max(3, r.h.score)}%" aria-current="${state.siteId === r.s.id}" tabindex="0">
+    return `<li data-site="${r.s.id}" style="--c:${r.h.level.color};--ci:${r.h.level.ink};--w:${Math.max(3, r.h.score)}%" aria-current="${state.siteId === r.s.id}" tabindex="0">
       <span class="pos">${i + 1}</span>
       <span class="nm"><b>${esc(r.s.name)}</b><span class="bar"><i></i></span><span class="best">Best day ${bd.key === dayKey(Date.now(), r.s.tz) ? 'today' : fmtDay(bd.t, r.s.tz)} · ${live ? 'now' : fmtTime(t, r.s.tz)} ${fmtDir(r.h.windDir)} ${fmtSpeed(r.h.windSpd)}</span></span>
       <span class="sc"><b>${Math.round(r.h.score)}</b><span>${r.h.level.name}</span></span></li>`;
@@ -68,7 +68,7 @@ export function renderDetailHead(el) {
   const t = now();
   const day = d.daily.find((x) => dayKey(x.sunrise ?? x.t, s.tz) === dayKey(t, s.tz)) || d.daily[0];
   const sp = sunPosition(t, c.lat, c.lon);
-  const variant = s.variants ? `<label class="sr" for="variant" style="display:block;font-size:12.5px;color:var(--faint);margin-bottom:4px">Which Hilton?</label>
+  const variant = s.variants ? `<label for="variant">Which Hilton?</label>
     <select id="variant">${s.variants.map((v) => `<option value="${v.id}" ${v.id === state.variants[s.id] ? 'selected' : ''}>${esc(v.label)}</option>`).join('')}</select>` : '';
   el.innerHTML = `
     <div>
@@ -79,8 +79,8 @@ export function renderDetailHead(el) {
       <div><dt>Local time</dt><dd>${fmtTime(Date.now(), s.tz)}</dd></div>
       <div><dt>Sunrise · sunset</dt><dd>${day?.sunrise ? `${fmtTime(day.sunrise, s.tz)} · ${fmtTime(day.sunset, s.tz)}` : '–'}</dd></div>
       <div><dt>Sun now</dt><dd>${sp.elevation > 0 ? `${Math.round(sp.elevation)}° up, ${fmtDir(sp.azimuth)}` : 'Below horizon'}</dd></div>
-      <div><dt>Index ${state.t ? fmtTime(t, s.tz) : 'now'}</dt><dd style="color:${h.level.color}">${Math.round(h.score)} · ${h.level.name}</dd></div>
-      ${variant ? `<div>${variant}</div>` : ''}
+      <div><dt>Index ${state.t ? fmtTime(t, s.tz) : 'now'}</dt><dd style="color:${h.level.ink}">${Math.round(h.score)} ${h.level.name.toLowerCase()}</dd></div>
+      ${variant ? `<div class="variant">${variant}</div>` : ''}
     </dl>`;
   el.querySelector('#variant')?.addEventListener('change', (e) => setVariant(s.id, e.target.value));
 }
@@ -97,12 +97,12 @@ export function renderDrivers(el) {
   const supplyTxt = h.supplyFrom === 'satellite' ? 'satellite, last 7 days' : 'seasonal norm';
   el.innerHTML = `<div class="drv">
     <div class="drv-row"><div class="drv-top"><span>Weed offshore <small>(${supplyTxt})</small></span><b>${Math.round(h.A * 100)}%</b></div>
-      <span class="drv-bar uni"><i style="background:#e0a43a;left:0;width:${Math.round(h.A * 100)}%"></i></span></div>
-    <div class="drv-row"><div class="drv-top"><span>Wind ${h.onWind >= 0 ? 'toward' : 'away from'} beach</span><b>${fmtSpeed(Math.abs(h.onWind))}</b></div>${div(h.onWind, 35, h.onWind >= 0 ? '#e0a43a' : '#2ad4c4')}</div>
-    <div class="drv-row"><div class="drv-top"><span>Current ${h.onCur >= 0 ? 'toward' : 'away from'} beach</span><b>${fmtSpeed(Math.abs(h.onCur), 1)}</b></div>${div(h.onCur, 3, h.onCur >= 0 ? '#e0a43a' : '#2ad4c4')}</div>
-    <div class="drv-row"><div class="drv-top"><span>Swell breaking on the beach</span><b>${fmtHeight(h.waveOn)}</b></div>${div(h.waveOn, 2.5, '#6fb7ff')}</div>
+      <span class="drv-bar uni"><i style="background:var(--weed);left:0;width:${Math.round(h.A * 100)}%"></i></span></div>
+    <div class="drv-row"><div class="drv-top"><span>Wind ${h.onWind >= 0 ? 'toward' : 'away from'} beach</span><b>${fmtSpeed(Math.abs(h.onWind))}</b></div>${div(h.onWind, 35, h.onWind >= 0 ? '#a8741a' : '#2b84b6')}</div>
+    <div class="drv-row"><div class="drv-top"><span>Current ${h.onCur >= 0 ? 'toward' : 'away from'} beach</span><b>${fmtSpeed(Math.abs(h.onCur), 1)}</b></div>${div(h.onCur, 3, h.onCur >= 0 ? '#a8741a' : '#2b84b6')}</div>
+    <div class="drv-row"><div class="drv-top"><span>Swell breaking on the beach</span><b>${fmtHeight(h.waveOn)}</b></div>${div(h.waveOn, 2.5, '#5d8aa3')}</div>
     <p class="drv-note">Push toward shore: <b>${Math.round(h.T * 100)}%</b>. ${h.T > 0.7 ? 'Anything offshore will reach the sand.' : h.T < 0.3 ? 'Conditions are holding weed off the beach.' : 'Some drift toward shore.'}</p>
-    <div class="drv-sum" style="--c:${h.level.color}"><b>${Math.round(h.score)}</b><span>${h.level.name} · ${h.level.es}</span></div>
+    <div class="drv-sum" style="--ci:${h.level.ink}"><b>${Math.round(h.score)}</b><span>${h.level.name}</span><small class="muted">${h.level.es} on the Quintana Roo scale</small></div>
   </div>`;
 }
 
@@ -153,20 +153,21 @@ export function renderSeason(el) {
   const m = localParts(now(), s.tz).m - 1;
   const peak = clim.indexOf(Math.max(...clim));
   document.getElementById('season-title').textContent = `${s.region === 'mx' ? 'Mexican Caribbean' : 'Eastern Dominican Republic'} peaks in ${MONTHS[peak]}`;
-  document.getElementById('season-sub').textContent = 'Typical index by month with average winds';
+  document.getElementById('season-sub').textContent = `Typical peak index by month; ${MONTHS[m]} is highlighted`;
   const draw = () => {
     const W = el.clientWidth, H = el.clientHeight;
     if (!W || !H) return;
-    const L = 6, R = 6, T = 22, B = 26, bw = (W - L - R) / 12;
+    const L = 2, R = 2, T = 24, B = 28, bw = (W - L - R) / 12;
     const vals = clim.map((a) => 100 * Math.min(1, a * YEAR_FACTOR) ** 0.72 * 0.6);
     let out = '';
     vals.forEach((v, i) => {
       const lv = levelOf(v), x = L + i * bw, bh = (v / 100) * (H - T - B);
       const cur = i === m;
-      out += `<rect x="${(x + bw * 0.14).toFixed(1)}" y="${(H - B - bh).toFixed(1)}" width="${(bw * 0.72).toFixed(1)}" height="${bh.toFixed(1)}" rx="4" fill="${lv.color}" opacity="${cur ? 1 : 0.55}"/>`;
-      out += `<text x="${(x + bw / 2).toFixed(1)}" y="${H - 8}" text-anchor="middle" ${cur ? 'fill="#e8f4f1" font-weight="600"' : ''}>${W < 420 ? MONTHS[i][0] : MONTHS[i]}</text>`;
-      if (cur) out += `<text x="${(x + bw / 2).toFixed(1)}" y="${(H - B - bh - 8).toFixed(1)}" text-anchor="middle" fill="#e8f4f1" font-weight="600">Now</text>`;
+      out += `<rect x="${(x + bw * 0.14).toFixed(1)}" y="${(H - B - bh).toFixed(1)}" width="${(bw * 0.72).toFixed(1)}" height="${bh.toFixed(1)}" fill="${lv.color}" opacity="${cur ? 1 : 0.45}"/>`;
+      out += `<text x="${(x + bw / 2).toFixed(1)}" y="${H - 8}" text-anchor="middle" ${cur ? 'fill="#0c2a33" font-weight="600"' : ''}>${W < 420 ? MONTHS[i][0] : MONTHS[i]}</text>`;
+      if (cur) out += `<text x="${(x + bw / 2).toFixed(1)}" y="${(H - B - bh - 8).toFixed(1)}" text-anchor="middle" fill="#0c2a33" font-weight="600">${Math.round(v)}</text>`;
     });
+    out += `<line x1="0" x2="${W}" y1="${H - B + 0.5}" y2="${H - B + 0.5}" stroke="#0c2a33"/>`;
     sv.setAttribute('viewBox', `0 0 ${W} ${H}`);
     sv.innerHTML = out;
   };
@@ -218,9 +219,9 @@ export function renderSources(el) {
   const st = state.status;
   const map = { wx: st.wx, marine: st.marine, afai: st.afai, gibs: st.imagery, esri: st.imagery };
   const txt = {
-    live: ['#30c27a', 'Live'], partial: ['#f2c230', 'Partly live'], model: ['#9bbab5', 'Offline estimate in use'],
-    off: ['#6a8c87', 'Not reachable, seasonal norm in use'], cloudy: ['#f2c230', 'Reached, but clouds hide the coast this week'],
-    pending: ['#6a8c87', 'Connecting'],
+    live: ['#7fd18b', 'Live'], partial: ['#e9c44a', 'Partly live'], model: ['#9fb7ba', 'Offline estimate in use'],
+    off: ['#9fb7ba', 'Not reachable, seasonal norm in use'], cloudy: ['#e9c44a', 'Reached, but clouds hide the coast this week'],
+    pending: ['#9fb7ba', 'Connecting'],
   };
   el.innerHTML = SOURCES.map((s) => {
     const [c, label] = txt[map[s.id]] || txt.pending;
@@ -236,10 +237,10 @@ export function renderSources(el) {
 export function statusSummary() {
   const st = state.status;
   const vals = [st.wx, st.marine];
-  if (vals.every((v) => v === 'live')) return { color: '#30c27a', text: st.afai === 'live' ? 'Live · satellite on' : 'Live forecasts' };
-  if (vals.some((v) => v === 'live' || v === 'partial')) return { color: '#f2c230', text: 'Partly live' };
-  if (vals.some((v) => v === 'pending')) return { color: '#6a8c87', text: 'Connecting…' };
-  return { color: '#9bbab5', text: 'Offline estimate' };
+  if (vals.every((v) => v === 'live')) return { color: '#7fd18b', text: st.afai === 'live' ? 'Live · satellite on' : 'Live forecasts' };
+  if (vals.some((v) => v === 'live' || v === 'partial')) return { color: '#e9c44a', text: 'Partly live' };
+  if (vals.some((v) => v === 'pending')) return { color: '#9fb7ba', text: 'Connecting…' };
+  return { color: '#9fb7ba', text: 'Offline estimate' };
 }
 
 export const levelsHtml = () => LEVELS.map((l, i) => `<li style="--c:${l.color}"><i></i><b>${l.name}<small>${l.es} · ${i ? LEVELS[i - 1].max : 0}–${Math.min(100, l.max - 1)}</small></b><span>${l.advice}</span></li>`).join('');

@@ -29,7 +29,7 @@ export const SITES = [
         lat: 21.071, lon: -86.775, facing: 98, shelter: 1,
       },
     ],
-    hue: '#2ad4c4',
+    hue: '#0f6577',
     labelAnchor: [0.5, 1],
   },
   {
@@ -41,7 +41,7 @@ export const SITES = [
     tz: 'America/Santo_Domingo',
     lat: 18.686, lon: -68.412, facing: 58, shelter: 0.9,
     note: 'Bávaro / El Cortecito, the main hotel strip. Faces the Atlantic trade winds.',
-    hue: '#e0a43a',
+    hue: '#5d4b8c',
     labelAnchor: [0.78, 1],
   },
   {
@@ -53,7 +53,7 @@ export const SITES = [
     tz: 'America/Cancun',
     lat: 20.198, lon: -87.434, facing: 108, shelter: 1,
     note: 'Playa Paraíso to the ruins. Open coast with no barrier reef lagoon.',
-    hue: '#ff8a65',
+    hue: '#a0582a',
     labelAnchor: [0.5, -0.32],
   },
 ];
@@ -61,11 +61,11 @@ export const SITES = [
 // Official-style "semáforo de sargazo" used by the Red de Monitoreo del Sargazo
 // de Quintana Roo, mapped onto Tideline's 0–100 beaching index.
 export const LEVELS = [
-  { key: 'vlow', name: 'Very low', es: 'Muy bajo', max: 12, color: '#3d9bff', advice: 'Clear water, clean sand. Swim anywhere.' },
-  { key: 'low', name: 'Low', es: 'Bajo', max: 30, color: '#30c27a', advice: 'Scattered strands. Raked away early each morning.' },
-  { key: 'mod', name: 'Moderate', es: 'Moderado', max: 50, color: '#f2c230', advice: 'Patches in the shallows and a wrack line on the sand.' },
-  { key: 'abun', name: 'Abundant', es: 'Abundante', max: 70, color: '#f5862e', advice: 'Brown water near shore and steady arrivals. Pick a sheltered beach.' },
-  { key: 'exc', name: 'Excessive', es: 'Excesivo', max: 101, color: '#e5484d', advice: 'Heavy mats and decomposition smell (H₂S). Swimming not advised.' },
+  { key: 'vlow', name: 'Very low', es: 'Muy bajo', max: 12, color: '#2b84b6', ink: '#1d6390', advice: 'Clear water, clean sand. Swim anywhere.' },
+  { key: 'low', name: 'Low', es: 'Bajo', max: 30, color: '#4b9c4e', ink: '#2f7533', advice: 'Scattered strands. Raked away early each morning.' },
+  { key: 'mod', name: 'Moderate', es: 'Moderado', max: 50, color: '#dcb21e', ink: '#7d6200', advice: 'Patches in the shallows and a wrack line on the sand.' },
+  { key: 'abun', name: 'Abundant', es: 'Abundante', max: 70, color: '#d95f29', ink: '#a8441a', advice: 'Brown water near shore and steady arrivals. Pick a sheltered beach.' },
+  { key: 'exc', name: 'Excessive', es: 'Excesivo', max: 101, color: '#9b1e45', ink: '#9b1e45', advice: 'Heavy mats and decomposition smell (H₂S). Swimming not advised.' },
 ];
 
 export function levelOf(score) {

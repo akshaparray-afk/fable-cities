@@ -36,7 +36,7 @@ export function initMap(el, { layersEl, dayInput, dateOut, lapseBtn, worldview, 
   map = L.map(el, { zoomControl: true, attributionControl: true, worldCopyJump: false, minZoom: 5, maxZoom: 18, zoomSnap: 0.5 });
   map.attributionControl.setPrefix(false);
   coastLayer = L.geoJSON({ type: 'Feature', geometry: { type: 'MultiPolygon', coordinates: coast.rings.map((r) => [[...r, r[0]]]) } }, {
-    style: { color: '#2ad4c4', weight: 1, opacity: 0.6, fillColor: '#123c3a', fillOpacity: 0.9 }, interactive: false,
+    style: { color: '#0c2a33', weight: 1.2, opacity: 0.9, fillColor: '#efe4c6', fillOpacity: 1 }, interactive: false,
   });
   labels = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, opacity: 0.85, pane: 'overlayPane' });
   afai = L.tileLayer.wms(AFAI_WMS, { layers: AFAI_LAYER, format: 'image/png', transparent: true, version: '1.3.0', crs: L.CRS.EPSG4326, opacity: 0.8, attribution: 'Sargassum AFAI © NOAA AOML / USF', maxZoom: 18 });
@@ -110,13 +110,13 @@ const api = {
     const lay = LAYERS.find((l) => l.id === current);
     map.setView([c.lat, c.lon], lay.zoom, { animate: false });
     marker?.remove(); arrow?.remove(); box?.remove();
-    marker = L.circleMarker([c.lat, c.lon], { radius: 8, color: '#fff', weight: 2, fillColor: s.hue, fillOpacity: 1 })
+    marker = L.circleMarker([c.lat, c.lon], { radius: 7, color: '#fff', weight: 2.5, fillColor: '#b0306e', fillOpacity: 1 })
       .bindTooltip(s.name, { permanent: true, direction: 'right', offset: [10, 0], className: 'site-tip' }).addTo(map);
     const tip = offset(c.lat, c.lon, c.facing, 4);
-    arrow = L.polyline([[c.lat, c.lon], tip], { color: '#fff', weight: 2, dashArray: '4 6', opacity: 0.85 }).addTo(map);
+    arrow = L.polyline([[c.lat, c.lon], tip], { color: '#b0306e', weight: 2, dashArray: '4 6', opacity: 0.9 }).addTo(map);
     const [blat, blon] = offset(c.lat, c.lon, c.facing, 28);
     const h = 0.24;
-    box = L.rectangle([[blat - h, blon - h], [blat + h, blon + h]], { color: '#e0a43a', weight: 1.5, dashArray: '6 6', fill: false, opacity: 0.8 })
+    box = L.rectangle([[blat - h, blon - h], [blat + h, blon + h]], { color: '#c9922e', weight: 1.5, dashArray: '6 6', fill: false, opacity: 0.95 })
       .bindTooltip('Satellite sampling box (upwind)', { sticky: true, className: 'site-tip' }).addTo(map);
     setTimeout(() => map.invalidateSize(), 50);
     api.paintDate?.();

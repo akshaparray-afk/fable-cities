@@ -221,7 +221,7 @@ export function createBeach(container) {
   const sign = new THREE.Group();
   const post = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 3.2, 8), new THREE.MeshStandardMaterial({ color: '#d9d9d9' }));
   post.position.y = 1.6;
-  const discMat = new THREE.MeshStandardMaterial({ color: '#30c27a', emissive: '#30c27a', emissiveIntensity: 0.35 });
+  const discMat = new THREE.MeshStandardMaterial({ color: '#4b9c4e', emissive: '#4b9c4e', emissiveIntensity: 0.35 });
   const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.75, 0.08, 32), discMat);
   disc.rotation.x = Math.PI / 2; disc.position.y = 3.3;
   sign.add(post, disc); sign.position.set(-15, sandH(-15, -12), -12); sign.rotation.y = 0.6; sign.scale.setScalar(0.8);
@@ -231,7 +231,7 @@ export function createBeach(container) {
   const flagGeo = new THREE.PlaneGeometry(1.8, 1.1, 12, 4);
   flagGeo.translate(0.9, 0, 0);
   const flagBase = flagGeo.attributes.position.array.slice();
-  const flag = new THREE.Mesh(flagGeo, new THREE.MeshStandardMaterial({ color: '#f2c230', side: THREE.DoubleSide, roughness: 0.7 }));
+  const flag = new THREE.Mesh(flagGeo, new THREE.MeshStandardMaterial({ color: '#e0b62a', side: THREE.DoubleSide, roughness: 0.7 }));
   flag.position.set(4, flagPole.position.y + 2.4, -12);
   scene.add(flagPole, flag);
 
@@ -251,7 +251,7 @@ export function createBeach(container) {
     const n = layoutWrack(clamp((c.score - 4) / 70) ** 0.85, clamp((c.score - 38) / 50));
     discMat.color.set(c.levelColor); discMat.emissive.set(c.levelColor);
     // lifeguard flag follows the surf: green < 1 m, yellow < 2 m, red above
-    flag.material.color.set((c.wave ?? 1) < 1 ? '#2fae5a' : (c.wave ?? 1) < 2 ? '#f2c230' : '#e5484d');
+    flag.material.color.set((c.wave ?? 1) < 1 ? '#4b9c4e' : (c.wave ?? 1) < 2 ? '#e0b62a' : '#c23a32');
     const el = c.sun.elevation * D2R, az = rel(c.sun.azimuth);
     const dir = new THREE.Vector3(-Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el));
     skyU.uSun.value.copy(dir);

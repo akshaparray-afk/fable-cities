@@ -1,6 +1,8 @@
-import '@fontsource-variable/inter';
-import '@fontsource/sora/500.css';
-import '@fontsource/sora/600.css';
+import '@fontsource-variable/newsreader/opsz.css';
+import '@fontsource-variable/newsreader/opsz-italic.css';
+import '@fontsource/ibm-plex-sans/400.css';
+import '@fontsource/ibm-plex-sans/500.css';
+import '@fontsource/ibm-plex-sans/600.css';
 import './styles.css';
 import { SITES } from './config.js';
 import { state, on, loadAll, selectSite, setTime, site, current, now, coordsOf } from './data/store.js';
@@ -38,6 +40,17 @@ async function boot3D() {
   } catch (e) { console.error('[tideline] beach twin failed', e); }
   syncScenes(false);
 }
+// Compass rose drawn like a chart's: degree ring, cardinal marks, wind arrow.
+function buildRose() {
+  const c = 37; let t = '';
+  for (let a = 0; a < 360; a += 10) {
+    const r0 = a % 90 === 0 ? 27 : a % 30 === 0 ? 30 : 32, rad = (a * Math.PI) / 180;
+    t += `<line x1="${(c + Math.sin(rad) * r0).toFixed(2)}" y1="${(c - Math.cos(rad) * r0).toFixed(2)}" x2="${(c + Math.sin(rad) * 35).toFixed(2)}" y2="${(c - Math.cos(rad) * 35).toFixed(2)}" stroke="currentColor" stroke-width="${a % 90 === 0 ? 1.4 : 0.8}"/>`;
+  }
+  $('rose').innerHTML = `<circle cx="${c}" cy="${c}" r="35" fill="none" stroke="currentColor" stroke-width=".8"/><circle cx="${c}" cy="${c}" r="25" fill="none" stroke="currentColor" stroke-opacity=".35" stroke-width=".7"/>${t}
+    <text x="${c}" y="20" text-anchor="middle">N</text>
+    <g id="compass-arrow"><path d="M${c} ${c - 17} l5.5 15 h-3.6 v15 h-3.8 v-15 h-3.6z" fill="#a8741a"/></g>`;
+}
 function pressSeg(id) {
   for (const b of ['v-sat', 'v-chart']) $(b).setAttribute('aria-pressed', String(b === id));
 }
@@ -50,7 +63,7 @@ function syncScenes(fly = false) {
   if (hero) {
     hero.setSites(SITES.filter((s) => state.data[s.id]).map((s) => {
       const h = current(s.id), c = coordsOf(s);
-      return { id: s.id, name: s.name, lat: c.lat, lon: c.lon, facing: c.facing, color: h.level.color, score: h.score, levelName: h.level.name, anchor: s.labelAnchor };
+      return { id: s.id, name: s.name, lat: c.lat, lon: c.lon, facing: c.facing, color: h.level.color, ink: h.level.ink, score: h.score, levelName: h.level.name, anchor: s.labelAnchor };
     }));
     hero.setSelected(state.siteId);
     const hs = SITES.map((s) => current(s.id)).filter(Boolean);
@@ -68,7 +81,7 @@ function syncScenes(fly = false) {
     const r = twin.update({ ...h, facing: c.facing, sun, levelColor: h.level.color });
     $('twin-sub').textContent = `${s.name}, ${state.t ? fmtDayTime(now(), s.tz) : 'now ' + fmtTime(Date.now(), s.tz)}`;
     $('twin-hud').innerHTML = `<span>Waves <b>${fmtHeight(h.wave)}</b></span><span>Wind <b>${fmtDir(h.windDir)} ${fmtSpeed(h.windSpd)}</b></span>
-      <span>Sun <b>${sun.elevation > 0 ? Math.round(sun.elevation) + '°' : 'down'}</b></span><span style="color:${h.level.color}">Weed <b>${r.floating ? r.floating + ' rafts' : 'none'}</b></span>`;
+      <span>Sun <b>${sun.elevation > 0 ? Math.round(sun.elevation) + '°' : 'down'}</b></span><span>Weed <b style="color:${h.level.ink}">${r.floating ? r.floating + ' rafts' : 'none'}</b></span>`;
   }
 }
 
@@ -151,6 +164,7 @@ on('status', paintStatus);
 window.addEventListener('hashchange', () => { const id = location.hash.slice(1); if (SITES.some((s) => s.id === id) && id !== state.siteId) selectSite(id); });
 
 // ---------- start ----------
+buildRose();
 $('levels').innerHTML = levelsHtml();
 renderCards($('cards'));
 paintUnits();

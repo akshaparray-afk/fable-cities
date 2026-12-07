@@ -1,4 +1,5 @@
-// The hero: a live 3D chart of the western Caribbean. Relief and coast come from
+// The hero: a live 3D nautical chart of the western Caribbean, coloured like a
+// printed chart (buff land, white deep water, tinted shoals, inked coast). Relief and coast come from
 // Natural Earth; the sea floor tint is a shelf proxy; Esri imagery is draped
 // when it loads. Thousands of sargassum rafts drift on a schematic of the real
 // surface currents (Caribbean, Yucatán, Loop, Antilles) plus live wind drift,
@@ -6,10 +7,6 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { CSS2DRenderer, CSS2DObject } from 'three/examples/jsm/renderers/CSS2DRenderer.js';
-import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
-import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
-import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { buildMasks } from './mask.js';
 import { mercY, invMercY, tileXY, rng, smoothstep, D2R } from '../lib/geo.js';
 import { esc } from '../lib/format.js';
@@ -28,7 +25,8 @@ uniform vec3 uBg; uniform vec3 uCam; uniform float uTime;
 float edgeFade(vec2 uv){ return smoothstep(0.0,0.12,min(uv.x,1.-uv.x)) * smoothstep(0.0,0.16,min(uv.y,1.-uv.y)); }
 vec2 lonlat(vec2 uv){ float my = mix(uBox.z,uBox.w,uv.y); return vec2(mix(uBox.x,uBox.y,uv.x), (2.*atan(exp(my*0.0174533))-1.5707963)*57.29578); }
 float boxW(vec2 p, vec4 b){ vec2 a = smoothstep(b.xz-.5,b.xz+.5,p); vec2 c = 1.-smoothstep(b.yw-.5,b.yw+.5,p); return a.x*a.y*c.x*c.y; }
-vec3 fogIt(vec3 c, vec3 pos){ float d = length(uCam-pos); return mix(c, uBg, 1.-exp(-pow(d*0.021,2.))); }
+vec3 fogIt(vec3 c, vec3 pos){ float d = length(uCam-pos); return mix(c, uBg, 1.-exp(-pow(d*0.019,2.))); }
+const vec3 INK = vec3(.047,.165,.2);
 `;
 
 export function createHero(container, { onSelect, onHover } = {}) {
@@ -41,16 +39,18 @@ export function createHero(container, { onSelect, onHover } = {}) {
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.05;
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  // Shaders here write display (sRGB) colours directly so the chart inks come out exact.
+  renderer.toneMapping = THREE.NoToneMapping;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
+  const srgb = (hex) => { const n = parseInt(hex.slice(1), 16); return new THREE.Vector3((n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255); };
   container.appendChild(renderer.domElement);
   const labels = new CSS2DRenderer();
   labels.domElement.className = 'hero-labels';
   container.appendChild(labels.domElement);
 
-  const BG = new THREE.Color('#05191d');
+  const BG_HEX = '#f4f9f8';
+  const BG = new THREE.Color(BG_HEX);
   const scene = new THREE.Scene();
   scene.background = BG;
   const camera = new THREE.PerspectiveCamera(34, 2, 0.05, 200);
@@ -69,12 +69,12 @@ export function createHero(container, { onSelect, onHover } = {}) {
   const satCanvas = document.createElement('canvas');
   satCanvas.width = 4; satCanvas.height = 4;
   const satTex = new THREE.CanvasTexture(satCanvas);
-  satTex.colorSpace = THREE.SRGBColorSpace;
+  satTex.colorSpace = THREE.NoColorSpace;
 
   const sun = new THREE.Vector3(-0.32, 0.62, -0.72).normalize();
   const shared = {
     uBox: { value: new THREE.Vector4(BOX.w, BOX.e, my0, my1) },
-    uBg: { value: new THREE.Vector3(BG.r, BG.g, BG.b) },
+    uBg: { value: srgb(BG_HEX) },
     uCam: { value: camera.position },
     uTime: { value: 0 },
     uMask: { value: maskTex }, uField: { value: fieldTex }, uSat: { value: satTex },
@@ -113,20 +113,23 @@ export function createHero(container, { onSelect, onHover } = {}) {
       }`,
     fragmentShader: /* glsl */`
       ${COMMON}${NOISE}
-      uniform sampler2D uMask, uSat; uniform float uSatMix; uniform vec3 uSun;
+      uniform sampler2D uMask, uSat, uField; uniform float uSatMix; uniform vec3 uSun;
       varying vec2 vUv; varying vec3 vPos; varying float vInland; varying float vH; varying vec3 vNrm;
       void main(){
         if (texture2D(uMask, vUv).r < 0.5) discard;
         vec3 n = normalize(vNrm);
         float diff = clamp(dot(n, uSun), 0., 1.);
-        float coast = 1. - smoothstep(0.5, 0.6, vInland);
-        vec3 sand = vec3(.86,.79,.62), jungle = vec3(.13,.29,.17), hill = vec3(.30,.36,.25), rock = vec3(.52,.49,.43);
-        vec3 col = mix(jungle, hill, smoothstep(.05,.14,vH)); col = mix(col, rock, smoothstep(.16,.3,vH));
-        col = mix(col, sand, coast*.8);
-        col *= .82 + .32*fbm(vPos.xz*9.);
+        // chart buff, a touch deeper on high ground, hill-shaded from the north-west
+        vec3 buff = vec3(.937,.894,.776), high = vec3(.86,.80,.64);
+        vec3 col = mix(buff, high, smoothstep(.04,.22,vH));
+        col *= .985 + .03*fbm(vPos.xz*14.);
+        vec3 lit = col*(.80 + .26*diff);
+        float inl = texture2D(uField, vUv).r;
+        float coastLine = 1. - smoothstep(0., fwidth(inl)*1.6 + 1e-4, inl - .5);
+        lit = mix(lit, INK, coastLine*.85*(1.-uSatMix));
         vec3 sat = texture2D(uSat, vUv).rgb;
-        col = mix(col, pow(sat, vec3(.85))*1.18, uSatMix);
-        vec3 lit = col*(.36 + .9*diff);
+        vec3 satLit = sat*(.85 + .35*diff);
+        lit = mix(lit, satLit, uSatMix);
         lit = fogIt(lit, vPos);
         gl_FragColor = vec4(mix(uBg, lit, edgeFade(vUv)), 1.);
       }`,
@@ -144,28 +147,22 @@ export function createHero(container, { onSelect, onHover } = {}) {
       ${COMMON}${NOISE}
       uniform sampler2D uMask, uField, uSat; uniform float uSatMix; uniform vec3 uSun;
       varying vec2 vUv; varying vec3 vPos;
-      float wv(vec2 p, float t){ return noise(p*5.+vec2(t*.22,t*.14))*.65 + noise(p*13.-vec2(t*.3,-t*.2))*.35; }
-      float grid(float x, float s){ float d = abs(fract(x/s+.5)-.5)*s; return 1.-smoothstep(0., fwidth(x)*1.2, d); }
+      float grid(float x, float s){ float d = abs(fract(x/s+.5)-.5)*s; return 1.-smoothstep(0., fwidth(x)*1.1 + 1e-5, d); }
+      float iso(float v, float k){ return 1.-smoothstep(0., fwidth(v)*1.3 + 1e-4, abs(v-k)); }
       void main(){
         vec4 f = texture2D(uField, vUv); float near = f.r, shelf = f.g;
-        vec3 deep = vec3(.010,.085,.115), mid = vec3(.02,.24,.30), shal = vec3(.07,.62,.62);
-        vec3 col = mix(deep, mid, smoothstep(.04,.5,shelf));
-        col = mix(col, shal, smoothstep(.25,.48,near));
-        vec3 sat = texture2D(uSat, vUv).rgb;
-        col = mix(col, sat*1.35 + vec3(0.,.012,.02), uSatMix*.8);
-        float t = uTime, e = .01;
-        float h0 = wv(vPos.xz,t), hx = wv(vPos.xz+vec2(e,0.),t), hz = wv(vPos.xz+vec2(0.,e),t);
-        vec3 n = normalize(vec3(-(hx-h0)/e*.006, 1., -(hz-h0)/e*.006));
-        vec3 v = normalize(uCam - vPos);
-        float fres = pow(1.-max(dot(n,v),0.), 5.);
-        float spec = pow(max(dot(n, normalize(uSun+v)),0.), 420.);
-        col += fres*vec3(.03,.07,.09) + spec*vec3(1.,.93,.8)*.14;
-        float land = texture2D(uMask, vUv).r;
-        float surf = smoothstep(.36,.5,near)*(1.-land);
-        col = mix(col, vec3(.85,.96,.94), surf*(.35+.25*sin(t*1.7 + near*60.)));
+        // chart water: white offshore, turquoise tints over the shelf and in the shallows
+        vec3 deep = vec3(.957,.976,.973), mid = vec3(.85,.935,.925), shal = vec3(.70,.875,.86);
+        vec3 col = mix(deep, mid, smoothstep(.10,.32,shelf));
+        col = mix(col, shal, smoothstep(.40,.62,shelf) + smoothstep(.2,.45,near));
+        // isobaths along the edges of the tints
+        float lines = max(iso(shelf,.21), iso(shelf,.51))*.55;
+        col = mix(col, vec3(.42,.66,.68), lines);
         vec2 ll = lonlat(vUv);
-        float g = max(max(grid(ll.x,1.),grid(ll.y,1.))*.05, max(grid(ll.x,5.),grid(ll.y,5.))*.11);
-        col = mix(col, vec3(.55,.85,.85), g);
+        float g = max(max(grid(ll.x,1.),grid(ll.y,1.))*.10, max(grid(ll.x,5.),grid(ll.y,5.))*.26);
+        col = mix(col, vec3(.17,.35,.45), g);
+        vec3 sat = texture2D(uSat, vUv).rgb;
+        col = mix(col, sat*1.08, uSatMix*.92);
         col = fogIt(col, vPos);
         gl_FragColor = vec4(mix(uBg, col, edgeFade(vUv)), 1.);
       }`,
@@ -213,9 +210,9 @@ export function createHero(container, { onSelect, onHover } = {}) {
       void main(){ vec2 c = gl_PointCoord-.5; float a = atan(c.y,c.x);
         float r = length(c*vec2(1.,1.25)) + .03*sin(a*3.+vSeed*40.);
         float al = smoothstep(.5,.12,r)*vA; if (al < .01) discard;
-        vec3 col = mix(vec3(.62,.42,.10), vec3(.98,.76,.28), vSeed);
-        col = mix(col, vec3(1.25,.72,.22), vState);
-        gl_FragColor = vec4(col*(1.+.25*smoothstep(.3,0.,r)), al); }`,
+        vec3 col = mix(vec3(.74,.55,.18), vec3(.55,.38,.10), vSeed);
+        col = mix(col, vec3(.40,.25,.06), vState);
+        gl_FragColor = vec4(col, al); }`,
     transparent: true, depthWrite: false,
   });
   const points = new THREE.Points(pGeo, pMat);
@@ -276,28 +273,28 @@ export function createHero(container, { onSelect, onHover } = {}) {
 
   // --- beacons -----------------------------------------------------------------
   const beacons = new Map();
-  const beamMat = (color) => new THREE.ShaderMaterial({
-    uniforms: { uC: { value: new THREE.Color(color) }, uT: shared.uTime },
-    vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-    fragmentShader: 'uniform vec3 uC; uniform float uT; varying vec2 vUv; void main(){ float a = pow(1.-vUv.y, 1.6)*(.55+.15*sin(uT*3.+vUv.y*12.)); gl_FragColor = vec4(uC*1.6, a); }',
-    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
-  });
+  // A chart-style site mark: an ink staff with a level-coloured disc and a slow pulse.
+  const beamMat = () => new THREE.MeshBasicMaterial({ color: '#0c2a33' });
   const ringMat = (color) => new THREE.ShaderMaterial({
-    uniforms: { uC: { value: new THREE.Color(color) }, uT: shared.uTime, uPh: { value: Math.random() } },
+    uniforms: { uC: { value: srgb(color) }, uT: shared.uTime, uPh: { value: Math.random() } },
     vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
     fragmentShader: /* glsl */`uniform vec3 uC; uniform float uT, uPh; varying vec2 vUv;
-      void main(){ float r = length(vUv-.5)*2.; float k = fract(uT*.45+uPh);
-        float ring = smoothstep(.06,0.,abs(r-k))*(1.-k); float core = smoothstep(.16,.05,r);
-        float halo = smoothstep(1.,.0,r)*.12;
-        gl_FragColor = vec4(uC*1.5, ring*.9 + core + halo); }`,
-    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+      const vec3 INK = vec3(.047,.165,.2);
+      void main(){ float r = length(vUv-.5)*2.; float k = fract(uT*.3+uPh);
+        float ring = (1.-smoothstep(0.,.035,abs(r-k)))*(1.-k)*.7;
+        float core = 1.-smoothstep(.15,.165,r);
+        float edge = smoothstep(.15,.165,r)*(1.-smoothstep(.2,.215,r));
+        vec3 c = mix(uC, INK, edge);
+        float a = max(ring, max(core, edge)); if (a < .01) discard;
+        gl_FragColor = vec4(mix(uC, c, step(ring, max(core, edge))), a); }`,
+    transparent: true, depthWrite: false,
   });
   function setSites(list) {
     for (const s of list) {
       let b = beacons.get(s.id);
       if (!b) {
         const grp = new THREE.Group();
-        const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.03, 1.3, 16, 1, true), beamMat(s.color));
+        const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.007, 1.3, 8, 1, true), beamMat());
         beam.position.y = 0.65;
         const ring = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.9), ringMat(s.color));
         ring.rotation.x = -Math.PI / 2; ring.position.y = 0.02;
@@ -315,9 +312,9 @@ export function createHero(container, { onSelect, onHover } = {}) {
       const [ax, ay] = s.anchor || [0.5, 1];
       b.label.center.set(ax, ay);
       b.label.position.y = ay < 0 ? 0.02 : 1.36;
-      b.beam.material.uniforms.uC.value.set(s.color);
-      b.ring.material.uniforms.uC.value.set(s.color);
+      b.ring.material.uniforms.uC.value.copy(srgb(s.color));
       b.el.style.setProperty('--c', s.color);
+      b.el.style.setProperty('--ci', s.ink || '#0c2a33');
       b.el.innerHTML = `<span class="b-name">${esc(s.name)}</span><span class="b-lv"><i></i>${esc(s.levelName)} · ${Math.round(s.score)}</span>`;
       b.el.setAttribute('aria-label', `${s.name}: ${s.levelName}, index ${Math.round(s.score)}. Show details`);
     }
@@ -327,13 +324,13 @@ export function createHero(container, { onSelect, onHover } = {}) {
       const on = k === id;
       b.el.classList.toggle('on', on);
       b.ring.scale.setScalar(on ? 1.5 : 1);
-      b.beam.scale.set(on ? 1.6 : 1, on ? 1.25 : 1, on ? 1.6 : 1);
+      b.beam.scale.set(on ? 1.5 : 1, on ? 1.15 : 1, on ? 1.5 : 1);
     }
   }
 
   // geographic labels, set like a chart
   const geo = [
-    ['Gulf of Mexico', -91.2, 23.2, 'sea'], ['Caribbean Sea', -77.5, 15.9, 'sea'], ['Atlantic Ocean', -68.6, 23.9, 'sea'],
+    ['Gulf of Mexico', -88.4, 24.4, 'sea'], ['Caribbean Sea', -80.2, 16.9, 'sea'], ['Atlantic Ocean', -68.6, 23.9, 'sea'],
     ['Yucatán Channel', -85.2, 22.15, 'strait'], ['Cuba', -79.4, 22.05, 'land'], ['Hispaniola', -71.2, 19.25, 'land'],
     ['Jamaica', -77.3, 18.2, 'land small'], ['Yucatán', -89.3, 20.0, 'land'], ['Puerto Rico', -66.4, 18.26, 'land small'],
     ['Cozumel', -86.95, 20.42, 'land small'],
@@ -344,13 +341,6 @@ export function createHero(container, { onSelect, onHover } = {}) {
     const o = new CSS2DObject(el); o.position.copy(toScene(lo, la, 0.05));
     scene.add(o);
   }
-
-  // --- post -------------------------------------------------------------------------
-  const composer = new EffectComposer(renderer);
-  composer.addPass(new RenderPass(scene, camera));
-  const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.55, 0.6, 0.86);
-  composer.addPass(bloom);
-  composer.addPass(new OutputPass());
 
   // --- camera ---------------------------------------------------------------------
   let tween = null;
@@ -415,11 +405,12 @@ export function createHero(container, { onSelect, onHover } = {}) {
     satTex.dispose(); satTex.needsUpdate = true;
     return true;
   }
-  let satWanted = true, satReady = false;
+  let satWanted = false, satReady = false;
   const satAnim = { from: 0, to: 0, t0: 0 };
   function setSatellite(on) {
     satWanted = on;
-    Object.assign(satAnim, { from: shared.uSatMix.value, to: on && satReady ? 0.92 : 0, t0: performance.now() });
+    Object.assign(satAnim, { from: shared.uSatMix.value, to: on && satReady ? 1 : 0, t0: performance.now() });
+    container.classList.toggle('sat', on && satReady);
   }
   const satPromise = loadSatellite(6).then(() => { satReady = true; setSatellite(satWanted); return small ? true : loadSatellite(7).catch(() => true); })
     .then(() => true).catch(() => false);
@@ -431,8 +422,7 @@ export function createHero(container, { onSelect, onHover } = {}) {
   function resize() {
     const w = container.clientWidth, h = container.clientHeight;
     if (!w || !h) return;
-    renderer.setSize(w, h, false); labels.setSize(w, h); composer.setSize(w, h);
-    bloom.resolution.set(w / 2, h / 2);
+    renderer.setSize(w, h, false); labels.setSize(w, h);
     camera.aspect = w / h; camera.updateProjectionMatrix();
     pMat.uniforms.uScale.value = 95 * Math.min(1.4, h / 520);
   }
@@ -461,7 +451,7 @@ export function createHero(container, { onSelect, onHover } = {}) {
     controls.target.x = Math.max(-16, Math.min(16, controls.target.x));
     controls.target.z = Math.max(-H / 2, Math.min(H / 2, controls.target.z));
     controls.update();
-    composer.render();
+    renderer.render(scene, camera);
     labels.render(scene, camera);
   }
   stepParticles(0.001, 0);

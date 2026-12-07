@@ -6,7 +6,7 @@ import { defineConfig } from 'vite';
 // Tideline's own code and data.
 const THREE = 'https://cdn.jsdelivr.net/npm/three@0.185.1';
 const LEAFLET = 'https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist';
-const FONTS = 'https://fonts.googleapis.com/css2?family=Inter:wght@400..700&family=Sora:wght@500;600&display=swap';
+const FONTS = 'https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400..700;1,6..72,400..600&display=swap';
 
 function cdnLibraries() {
   return {
