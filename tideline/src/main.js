@@ -7,6 +7,7 @@ import './styles.css';
 import { SITES } from './config.js';
 import { state, on, loadAll, selectSite, setTime, site, current, now, coordsOf } from './data/store.js';
 import { clearCache } from './data/fetchers.js';
+import { localSat } from './data/local.js';
 import { renderCards, refreshOrbits, updateCards } from './ui/cards.js';
 import { initChart, draw as drawChart } from './ui/chart.js';
 import { initMap } from './ui/map.js';
@@ -175,5 +176,6 @@ mapApi = initMap($('map'), {
 });
 boot3D();
 loadAll().then(() => { window.__tideline = { ready: true, errors, state }; });
+localSat().then((m) => { if (m) refreshOrbits($('cards')); });
 setInterval(() => loadAll(), 15 * 60 * 1000);
 setInterval(() => { if (!state.t) renderTimeDependent(); }, 60 * 1000);

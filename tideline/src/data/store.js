@@ -1,6 +1,6 @@
 // App state and the loader that merges live feeds with fallbacks.
 import { SITES, siteCoords } from '../config.js';
-import { fetchWeather, fetchMarine, fetchAfai } from './fetchers.js';
+import { fetchWeather, fetchMarine, fetchAfai, snapshot } from './fetchers.js';
 import { synthWeather } from './synthetic.js';
 import { runModel, hourAt } from './model.js';
 import { offset } from '../lib/geo.js';
@@ -13,8 +13,9 @@ let saved = {};
 try { saved = JSON.parse(localStorage.getItem('tideline.state') || '{}'); } catch { /* ignore */ }
 
 export const state = {
-  siteId: SITES.some((s) => s.id === location.hash.slice(1)) ? location.hash.slice(1) : (saved.siteId || 'hilton'),
-  variants: { hilton: 'allinc', ...(saved.variants || {}) },
+  siteId: SITES.some((s) => s.id === location.hash.slice(1)) ? location.hash.slice(1) : (saved.siteId || 'tulum'),
+  variants: { hilton: 'allinc', tulum: 'conrad', ...(saved.variants || {}) },
+  snapAt: null,       // when the bundled snapshot was fetched, if it is in use
   t: null,            // null = live "now"; otherwise a forecast timestamp (ms)
   data: {},           // siteId -> { coords, hours, daily, days, afai, src }
   status: { wx: 'pending', marine: 'pending', afai: 'pending', imagery: 'pending' },
@@ -58,7 +59,7 @@ async function loadSite(s) {
   const synth = synthWeather(s, c);
   let hours, daily;
   if (wx.status === 'fulfilled') {
-    src.wx = 'live'; daily = wx.value.daily;
+    src.wx = wx.value.snap ? 'snap' : 'live'; daily = wx.value.daily;
     hours = wx.value.hours.map((h) => ({ ...h }));
   } else {
     src.wx = 'model'; daily = synth.daily;
@@ -66,7 +67,7 @@ async function loadSite(s) {
     console.warn(`[tideline] weather for ${s.id} unavailable, using offline estimate:`, wx.reason?.message);
   }
   const marine = mar.status === 'fulfilled' ? mar.value.hours : null;
-  src.marine = marine ? 'live' : 'model';
+  src.marine = marine ? (mar.value.snap ? 'snap' : 'live') : 'model';
   if (!marine) console.warn(`[tideline] marine for ${s.id} unavailable, using offline estimate:`, mar.reason?.message);
   const mh = marine || synth.hours;
   for (const h of hours) {
@@ -75,7 +76,7 @@ async function loadSite(s) {
     for (const k of ['wave', 'waveDir', 'wavePer', 'swell', 'curSpd', 'curDir', 'sst', 'sea']) h[k] = m[k] ?? fb[k];
   }
   const afai = af.status === 'fulfilled' ? af.value : null;
-  src.afai = afai && afai.valid > 0.1 ? 'live' : (afai ? 'cloudy' : 'none');
+  src.afai = afai && afai.valid > 0.1 ? (afai.snap ? 'snap' : 'live') : (afai ? 'cloudy' : 'none');
   if (!afai) console.warn(`[tideline] AFAI for ${s.id} unavailable:`, af.reason?.message);
   const days = runModel(s, c, { hours }, afai);
   state.data[s.id] = { coords: c, sea: [slat, slon], hours, daily, days, afai, src };
@@ -84,7 +85,8 @@ async function loadSite(s) {
 function rollup(key) {
   const vals = SITES.map((s) => state.data[s.id]?.src?.[key]);
   if (vals.every((v) => v === 'live')) return 'live';
-  if (vals.some((v) => v === 'live')) return 'partial';
+  if (vals.every((v) => v === 'live' || v === 'snap')) return 'snap';
+  if (vals.some((v) => v === 'live' || v === 'snap')) return 'partial';
   if (key === 'afai' && vals.some((v) => v === 'cloudy')) return 'cloudy';
   return key === 'afai' ? 'off' : 'model';
 }
@@ -95,6 +97,8 @@ export async function loadAll() {
   state.status.wx = rollup('wx');
   state.status.marine = rollup('marine');
   state.status.afai = rollup('afai');
+  const usedSnap = SITES.some((s) => Object.values(state.data[s.id]?.src || {}).includes('snap'));
+  state.snapAt = usedSnap ? (await snapshot())?.at ?? null : null;
   state.loadedAt = Date.now();
   emit('loading', false);
   emit('data', state);

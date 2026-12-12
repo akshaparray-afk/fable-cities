@@ -5,6 +5,7 @@ import { state, coordsOf, current, now, selectSite } from '../data/store.js';
 import { fmtSpeed, fmtHeight, fmtTemp, fmtDir, fmtDay, dayKey, esc, utcDate, fmtDate } from '../lib/format.js';
 import { tileXY, mercY } from '../lib/geo.js';
 import coast from '../data/coast.json';
+import { localNow, locKey } from '../data/local.js';
 
 export function imageryDate(offsetDays = 0) {
   const n = new Date();
@@ -21,7 +22,7 @@ function orbitTiles(c) {
   let html = `<div class="tiles" style="transform:translate(${-px}px,${-py}px)">`;
   for (let j = 0; j < 3; j++) for (let i = 0; i < 3; i++) {
     const x = ox + i, y = oy + j;
-    const gibs = `https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/VIIRS_SNPP_CorrectedReflectance_TrueColor/default/${date}/GoogleMapsCompatible_Level9/${z}/${y}/${x}.jpg`;
+    const gibs = `https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/VIIRS_NOAA20_CorrectedReflectance_TrueColor/default/${date}/GoogleMapsCompatible_Level9/${z}/${y}/${x}.jpg`;
     const esri = `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${y}/${x}`;
     html += `<img alt="" loading="lazy" style="left:${i * 256}px;top:${j * 256}px" src="${gibs}" data-fb="${esri}">`;
   }
@@ -79,10 +80,13 @@ export function refreshOrbits(root) {
   for (const s of SITES) {
     const c = coordsOf(s);
     const o = root.querySelector(`[data-site="${s.id}"] [data-orbit]`);
-    const key = `${c.lat},${c.lon},${utcDate(imageryDate())}`;
+    const local = localNow()?.locs[locKey(s)]?.card;
+    const key = local ? local.file : `${c.lat},${c.lon},${utcDate(imageryDate())}`;
     if (o.dataset.key === key) continue;
     o.dataset.key = key;
-    o.innerHTML = chartSvg(c) + orbitTiles(c) + `<span class="pin"></span><span class="cap">NASA VIIRS true colour, ${fmtDate(imageryDate(), 'UTC')}</span>`;
+    o.innerHTML = chartSvg(c) + (local
+      ? `<div class="tiles one"><img alt="" src="${esc(local.file)}"></div><span class="pin"></span><span class="cap">${esc(local.by)}, ${fmtDate(Date.parse(local.date), 'UTC')}</span>`
+      : orbitTiles(c) + `<span class="pin"></span><span class="cap">NOAA-20 VIIRS true colour, ${fmtDate(imageryDate(), 'UTC')}</span>`);
     o.style.setProperty('--c', s.hue);
     o.querySelectorAll('img').forEach((im) => {
       im.addEventListener('load', () => im.classList.add('ok'), { once: true });

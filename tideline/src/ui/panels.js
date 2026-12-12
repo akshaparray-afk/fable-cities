@@ -45,7 +45,8 @@ export function renderHero() {
   const seasonNote = seasonal('mx', t, tz) < 0.25
     ? `${MONTHS[m - 1]} is low season; arrivals usually build from March and peak around ${MONTHS[peakM]}.`
     : seasonal('mx', t, tz) > 0.6 ? `${MONTHS[m - 1]} is peak season across the Caribbean.` : `${MONTHS[m - 1]} sits on the shoulder of the season.`;
-  const offline = state.status.wx === 'model' ? 'Live forecasts are unreachable, so these figures are a seasonal estimate. ' : '';
+  const offline = state.status.wx === 'model' ? 'Live forecasts are unreachable, so these figures are a seasonal estimate. '
+    : state.status.wx === 'snap' && state.snapAt ? `This preview cannot reach the forecast servers, so it shows real readings fetched ${snapWhen()}. ` : '';
   document.getElementById('finding-sub').textContent = offline + (worst === best
     ? seasonNote
     : `${worst.s.name} is the one to watch: ${worst.d.level.name.toLowerCase()}, peaking at ${Math.round(worst.d.max)} with ${windPhrase(worst.d.noon)}. ${seasonNote}`);
@@ -68,12 +69,12 @@ export function renderDetailHead(el) {
   const t = now();
   const day = d.daily.find((x) => dayKey(x.sunrise ?? x.t, s.tz) === dayKey(t, s.tz)) || d.daily[0];
   const sp = sunPosition(t, c.lat, c.lon);
-  const variant = s.variants ? `<label for="variant">Which Hilton?</label>
+  const variant = s.variants ? `<label for="variant">${esc(s.pick || 'Which one?')}</label>
     <select id="variant">${s.variants.map((v) => `<option value="${v.id}" ${v.id === state.variants[s.id] ? 'selected' : ''}>${esc(v.label)}</option>`).join('')}</select>` : '';
   el.innerHTML = `
     <div>
       <h2>${esc(s.name)}</h2>
-      <p class="place">${esc(s.variants ? c.note : s.note)} · ${c.lat.toFixed(3)}°N ${Math.abs(c.lon).toFixed(3)}°W, beach faces ${fmtDir(c.facing)}</p>
+      <p class="place">${s.variants ? `<b>${esc(c.label)}</b>. ${esc(c.note)}` : esc(s.note)} · ${c.lat.toFixed(3)}°N ${Math.abs(c.lon).toFixed(3)}°W, beach faces ${fmtDir(c.facing)}</p>
     </div>
     <dl class="facts">
       <div><dt>Local time</dt><dd>${fmtTime(Date.now(), s.tz)}</dd></div>
@@ -222,6 +223,7 @@ export function renderSources(el) {
     live: ['#7fd18b', 'Live'], partial: ['#e9c44a', 'Partly live'], model: ['#9fb7ba', 'Offline estimate in use'],
     off: ['#9fb7ba', 'Not reachable, seasonal norm in use'], cloudy: ['#e9c44a', 'Reached, but clouds hide the coast this week'],
     pending: ['#9fb7ba', 'Connecting'],
+    snap: ['#8ec5e8', `Real data fetched ${snapWhen()}`],
   };
   el.innerHTML = SOURCES.map((s) => {
     const [c, label] = txt[map[s.id]] || txt.pending;
@@ -231,13 +233,23 @@ export function renderSources(el) {
       if (a?.date) extra = ` · composite to ${fmtDate(Date.parse(a.date), 'UTC')}`;
     }
     return `<li style="--st:${c}"><i></i><span><a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.name)}</a></span><small>${esc(s.by)} · ${label}${extra}</small></li>`;
-  }).join('') + (state.loadedAt ? `<li style="--st:transparent"><i></i><span class="muted">Updated ${ago(state.loadedAt)}, refreshes every 15 min</span></li>` : '');
+  }).join('') + (state.snapAt ? `<li style="--st:transparent"><i></i><span class="muted">Readings fetched ${ago(state.snapAt)}; this copy cannot refresh them</span></li>`
+    : state.loadedAt ? `<li style="--st:transparent"><i></i><span class="muted">Updated ${ago(state.loadedAt)}, refreshes every 15 min</span></li>` : '');
+}
+
+/** "01:10 Cancún time" (or with the day when it is not today), for the snapshot in use. */
+export function snapWhen(short = false) {
+  const t = state.snapAt, tz = 'America/Cancun';
+  if (!t) return '';
+  const day = dayKey(t, tz) === dayKey(Date.now(), tz) ? '' : `${fmtDay(t, tz)} `;
+  return short ? `${day}${fmtTime(t, tz)}` : `${day}at ${fmtTime(t, tz)} Cancún time`;
 }
 
 export function statusSummary() {
   const st = state.status;
   const vals = [st.wx, st.marine];
   if (vals.every((v) => v === 'live')) return { color: '#7fd18b', text: st.afai === 'live' ? 'Live · satellite on' : 'Live forecasts' };
+  if (vals.every((v) => v === 'snap' || v === 'live')) return { color: '#8ec5e8', text: `Readings from ${snapWhen(true)}` };
   if (vals.some((v) => v === 'live' || v === 'partial')) return { color: '#e9c44a', text: 'Partly live' };
   if (vals.some((v) => v === 'pending')) return { color: '#9fb7ba', text: 'Connecting…' };
   return { color: '#9fb7ba', text: 'Offline estimate' };

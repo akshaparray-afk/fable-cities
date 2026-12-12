@@ -5,7 +5,26 @@ import { offset } from '../lib/geo.js';
 
 const TTL = 20 * 60 * 1000;
 
-async function getJSON(url, { timeout = 14000, ttl = TTL } = {}) {
+// A copy served where the APIs are unreachable (a sandboxed preview) ships
+// snapshot.json: every response the app asks for, fetched when it was built.
+// Normal builds have none. Data from it is flagged so the page can say so.
+let snapP = null;
+export function snapshot() {
+  if (!snapP) {
+    snapP = fetch('./snapshot.json').then((r) => (r.ok ? r.json() : null)).then((j) => (j && j.urls ? j : null)).catch(() => null);
+  }
+  return snapP;
+}
+
+async function getJSON(url, opts) {
+  // Only a copy that cannot reach the APIs ships a snapshot, so use it first there.
+  const snap = await snapshot();
+  const json = snap?.urls[url];
+  if (json) return { json, at: snap.at, cached: false, snap: true };
+  return getLive(url, opts);
+}
+
+async function getLive(url, { timeout = 14000, ttl = TTL } = {}) {
   const key = 'tideline.c.' + url;
   try {
     const hit = JSON.parse(localStorage.getItem(key) || 'null');
@@ -34,14 +53,17 @@ export function clearCache() {
 const WX_HOURLY = 'temperature_2m,wind_speed_10m,wind_direction_10m,wind_gusts_10m,cloud_cover,precipitation_probability,weather_code,is_day';
 const MARINE_HOURLY = 'wave_height,wave_direction,wave_period,swell_wave_height,ocean_current_velocity,ocean_current_direction,sea_surface_temperature,sea_level_height_msl';
 
+export const weatherUrl = (lat, lon) => `https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(3)}&longitude=${lon.toFixed(3)}` +
+  `&hourly=${WX_HOURLY}&daily=sunrise,sunset,uv_index_max&timezone=auto&timeformat=unixtime&past_days=2&forecast_days=7&wind_speed_unit=kmh`;
+export const marineUrl = (lat, lon) => `https://marine-api.open-meteo.com/v1/marine?latitude=${lat.toFixed(3)}&longitude=${lon.toFixed(3)}` +
+  `&hourly=${MARINE_HOURLY}&timezone=auto&timeformat=unixtime&past_days=2&forecast_days=7`;
+
 export async function fetchWeather(lat, lon) {
-  const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(3)}&longitude=${lon.toFixed(3)}` +
-    `&hourly=${WX_HOURLY}&daily=sunrise,sunset,uv_index_max&timezone=auto&timeformat=unixtime&past_days=2&forecast_days=7&wind_speed_unit=kmh`;
-  const { json, at } = await getJSON(url);
+  const { json, at, snap } = await getJSON(weatherUrl(lat, lon));
   const h = json.hourly;
   if (!h || !h.time) throw new Error('weather: no hourly data');
   return {
-    at,
+    at, snap,
     hours: h.time.map((t, i) => ({
       t: t * 1000,
       windSpd: h.wind_speed_10m[i], windDir: h.wind_direction_10m[i], gust: h.wind_gusts_10m[i],
@@ -55,15 +77,13 @@ export async function fetchWeather(lat, lon) {
 }
 
 export async function fetchMarine(lat, lon) {
-  const url = `https://marine-api.open-meteo.com/v1/marine?latitude=${lat.toFixed(3)}&longitude=${lon.toFixed(3)}` +
-    `&hourly=${MARINE_HOURLY}&timezone=auto&timeformat=unixtime&past_days=2&forecast_days=7`;
-  const { json, at } = await getJSON(url);
+  const { json, at, snap } = await getJSON(marineUrl(lat, lon));
   const h = json.hourly;
   if (!h || !h.time) throw new Error('marine: no hourly data');
   const valid = h.wave_height.filter((v) => v != null).length;
   if (valid < h.time.length * 0.5) throw new Error('marine: grid cell is land');
   return {
-    at,
+    at, snap,
     hours: h.time.map((t, i) => ({
       t: t * 1000,
       wave: h.wave_height[i], waveDir: h.wave_direction[i], wavePer: h.wave_period[i], swell: h.swell_wave_height?.[i],
@@ -127,10 +147,58 @@ export async function fetchAfai(lat, lon, facing) {
     valid: vals.length / t.rows.length,
     pixels: t.rows.length,
     hits,
+    snap: !!res.snap,
     date: ti >= 0 ? t.rows[0][ti] : meta.end,
     box: { s: la[0], n: la[1], w: lo[0], e: lo[1] },
   };
 }
 
-export const AFAI_WMS = `${ERDDAP}/wms/${AFAI_ID}/request`;
-export const AFAI_LAYER = `${AFAI_ID}:AFAI`;
+/**
+ * The 7-day AFAI grid over a box around a point, for the map overlay:
+ * cells flagged as floating algae, as an RGBA picture in plate carrée.
+ */
+export async function fetchAfaiGrid(lat, lon, half = 0.75) {
+  const meta = await afaiInfo();
+  const la = [lat - half, lat + half], lo = [lon - half, lon + half];
+  const sel = (a) => meta.dims.map((d) => {
+    if (/time/i.test(d)) return '[(last)]';
+    if (/lat/i.test(d)) return `[(${a[0].toFixed(2)}):(${a[1].toFixed(2)})]`;
+    if (/lon/i.test(d)) return `[(${lo[0].toFixed(2)}):(${lo[1].toFixed(2)})]`;
+    return '[0]';
+  }).join('');
+  let res;
+  try { res = await getJSON(`${ERDDAP}/griddap/${AFAI_ID}.json?${meta.variable}${sel(la)}`, { ttl: 3 * 3600 * 1000 }); }
+  catch { res = await getJSON(`${ERDDAP}/griddap/${AFAI_ID}.json?${meta.variable}${sel([la[1], la[0]])}`, { ttl: 3 * 3600 * 1000 }); }
+  return afaiPicture(res.json.table, meta.variable);
+}
+
+/** Pure: ERDDAP table -> { width, height, data (RGBA), bounds, date, hits }. Shared with the build script. */
+export function afaiPicture(t, variable = 'AFAI') {
+  const vi = t.columnNames.indexOf(variable), ti = t.columnNames.indexOf('time');
+  const lai = t.columnNames.findIndex((c) => /lat/i.test(c)), loi = t.columnNames.findIndex((c) => /lon/i.test(c));
+  const lats = [...new Set(t.rows.map((r) => r[lai]))].sort((a, b) => b - a);
+  const lons = [...new Set(t.rows.map((r) => r[loi]))].sort((a, b) => a - b);
+  const W = lons.length, H = lats.length;
+  const li = new Map(lats.map((v, i) => [v, i])), oi = new Map(lons.map((v, i) => [v, i]));
+  const vals = t.rows.map((r) => r[vi]).filter((v) => v != null && Number.isFinite(v));
+  const abs = vals.map(Math.abs).sort((a, b) => a - b);
+  const p90 = abs[Math.floor(abs.length * 0.9)] || 0;
+  const thr = p90 > 0.05 ? 1.79 : 0.000179;
+  const data = new Uint8ClampedArray(W * H * 4);
+  let hits = 0;
+  for (const r of t.rows) {
+    const v = r[vi];
+    const k = (li.get(r[lai]) * W + oi.get(r[loi])) * 4;
+    if (v == null || !Number.isFinite(v) || v <= thr) continue; // clear water, cloud or land
+
+    hits++;
+    const a = Math.min(1, 0.55 + (0.45 * (v - thr)) / (thr * 4));
+    data.set([214, 140, 34, Math.round(a * 255)], k);
+  }
+  const dy = H > 1 ? Math.abs(lats[0] - lats[1]) / 2 : 0, dx = W > 1 ? Math.abs(lons[1] - lons[0]) / 2 : 0;
+  return {
+    width: W, height: H, data, hits, snap: false,
+    bounds: [[lats[H - 1] - dy, lons[0] - dx], [lats[0] + dy, lons[W - 1] + dx]],
+    date: ti >= 0 ? t.rows[0][ti] : null,
+  };
+}

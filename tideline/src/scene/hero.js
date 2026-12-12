@@ -1,6 +1,6 @@
 // The hero: a live 3D nautical chart of the western Caribbean, coloured like a
 // printed chart (buff land, white deep water, tinted shoals, inked coast). Relief and coast come from
-// Natural Earth; the sea floor tint is a shelf proxy; Esri imagery is draped
+// Natural Earth; the sea floor tint is a shelf proxy; Esri (or bundled NASA) imagery is draped
 // when it loads. Thousands of sargassum rafts drift on a schematic of the real
 // surface currents (Caribbean, Yucatán, Loop, Antilles) plus live wind drift,
 // and beach where they hit land. Beacons show each site's beaching index.
@@ -11,6 +11,7 @@ import { buildMasks } from './mask.js';
 import { mercY, invMercY, tileXY, rng, smoothstep, D2R } from '../lib/geo.js';
 import { esc } from '../lib/format.js';
 import { HERO_BOX } from '../config.js';
+import { localSat } from '../data/local.js';
 
 const NOISE = /* glsl */`
 float hash(vec2 p){ p = fract(p*vec2(123.34,456.21)); p += dot(p,p+45.32); return fract(p.x*p.y); }
@@ -405,14 +406,25 @@ export function createHero(container, { onSelect, onHover } = {}) {
     satTex.dispose(); satTex.needsUpdate = true;
     return true;
   }
-  let satWanted = false, satReady = false;
+  // Where remote tiles cannot load, the build ships NASA Blue Marble cropped to the box.
+  async function loadBundled(file) {
+    const im = new Image();
+    im.src = file;
+    await im.decode();
+    satCanvas.width = im.naturalWidth; satCanvas.height = im.naturalHeight;
+    satCanvas.getContext('2d').drawImage(im, 0, 0);
+    satTex.dispose(); satTex.needsUpdate = true;
+    return true;
+  }
+  const loadSat = (z) => localSat().then((m) => (m?.hero?.[z] ? loadBundled(m.hero[z]) : loadSatellite(z)));
+  let satWanted = true, satReady = false;
   const satAnim = { from: 0, to: 0, t0: 0 };
   function setSatellite(on) {
     satWanted = on;
     Object.assign(satAnim, { from: shared.uSatMix.value, to: on && satReady ? 1 : 0, t0: performance.now() });
     container.classList.toggle('sat', on && satReady);
   }
-  const satPromise = loadSatellite(6).then(() => { satReady = true; setSatellite(satWanted); return small ? true : loadSatellite(7).catch(() => true); })
+  const satPromise = loadSat(6).then(() => { satReady = true; setSatellite(satWanted); return small ? true : loadSat(7).catch(() => true); })
     .then(() => true).catch(() => false);
 
   // --- loop -------------------------------------------------------------------------

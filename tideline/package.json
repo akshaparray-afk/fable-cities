@@ -10,7 +10,8 @@
     "preview": "vite preview --host 127.0.0.1 --port 5191",
     "coast": "node scripts/build-coast.mjs",
     "shot": "node scripts/shot.mjs",
-    "build:artifact": "vite build --mode artifact"
+    "build:artifact": "vite build --mode artifact && node -e \"const f=require('fs');f.existsSync('.snapshot')&&f.cpSync('.snapshot','dist-artifact',{recursive:true})\"",
+    "snapshot": "node scripts/snapshot.mjs .snapshot"
   },
   "license": "MIT",
   "dependencies": {
@@ -20,6 +21,7 @@
     "three": "^0.185.1"
   },
   "devDependencies": {
+    "sharp": "^0.35.6",
     "topojson-client": "^3.1.0",
     "vite": "^8.4.1",
     "world-atlas": "^2.0.2"

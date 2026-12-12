@@ -4,8 +4,9 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#0c2a33" />
-    <meta name="description" content="Live sargassum seaweed monitor for Hilton Cancún, Punta Cana and Tulum: beaching index, 7-day outlook, satellite imagery and live cams." />
+    <meta name="description" content="Live sargassum seaweed monitor for Hilton Cancún, Punta Cana and Tulum (Conrad Tulum Riviera Maya): beaching index, 7-day outlook, satellite imagery and live cams." />
     <title>Tideline · Sargassum Watch</title>
+    <meta name="claude:search" content="Tideline is a sargassum seaweed dashboard for beaches at Hilton Cancún, Punta Cana and Tulum, including Conrad Tulum Riviera Maya. It ranks the beaches by a beaching index, shows a 3D chart of the Caribbean with drifting rafts, a seven-day outlook, wind and wave drivers, satellite images and links to beach cams. It is styled like a printed nautical chart and tide table." />
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230c2a33'/%3E%3Cpath d='M4 21c4-3 8 3 12 0s8 3 12 0' stroke='%23ffffff' stroke-width='2.4' fill='none' stroke-linecap='round'/%3E%3Ccircle cx='12' cy='12' r='3' fill='%23c9922e'/%3E%3Ccircle cx='19' cy='9' r='2.2' fill='%23c9922e'/%3E%3Ccircle cx='21' cy='14.5' r='1.7' fill='%23c9922e'/%3E%3C/svg%3E" />
   </head>
   <body>
@@ -43,8 +44,8 @@
           </div>
           <div class="hud tr">
             <div class="seg" role="group" aria-label="Map style">
-              <button type="button" id="v-chart" aria-pressed="true">Chart</button>
-              <button type="button" id="v-sat" aria-pressed="false">Satellite</button>
+              <button type="button" id="v-sat" aria-pressed="true">Satellite</button>
+              <button type="button" id="v-chart" aria-pressed="false">Chart</button>
             </div>
             <button class="pill" type="button" id="v-reset">Whole region</button>
           </div>
@@ -81,8 +82,8 @@
                 <label class="chk"><input type="checkbox" id="afai-on" checked /> Sargassum detections (AFAI, 7-day)</label>
                 <label class="chk"><input type="checkbox" id="labels-on" checked /> Place names</label>
               </div>
-              <div class="map-note" id="map-note" hidden></div>
             </div>
+            <p class="map-note" id="map-note" hidden></p>
             <div class="days">
               <button class="play sm" id="lapse" type="button" aria-label="Play satellite time-lapse"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z" fill="currentColor"/></svg></button>
               <input type="range" id="img-day" min="-14" max="0" step="1" value="0" aria-label="Imagery date" />
@@ -159,7 +160,7 @@
     </main>
 
     <footer class="foot band">
-      <span>Tideline · Coastline © Natural Earth · Imagery © NASA GIBS, Esri, Maxar, Earthstar Geographics · Forecasts © Open-Meteo (CC BY 4.0) · Sargassum detections NOAA AOML / USF</span>
+      <span>Tideline · Coastline © Natural Earth · Imagery: NASA GIBS (Blue Marble, NOAA-20/21 VIIRS, Harmonized Landsat–Sentinel-2), Esri, Maxar, Earthstar Geographics · Forecasts © Open-Meteo (CC BY 4.0) · Sargassum detections NOAA AOML / USF</span>
     </footer>
 
     <script type="module" src="/src/main.js"></script>

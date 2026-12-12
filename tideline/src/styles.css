@@ -177,6 +177,8 @@ input[type='range']:focus-visible { outline-offset: 4px; }
 .orbit .tiles { position: absolute; width: 768px; height: 768px; left: 50%; top: 50%; }
 .orbit .tiles img { position: absolute; width: 256px; height: 256px; opacity: 0; transition: opacity .6s; }
 .orbit .tiles img.ok { opacity: 1; }
+.orbit .tiles.one { inset: 0; width: auto; height: auto; transform: none; }
+.orbit .tiles.one img { inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 1; }
 .orbit .pin { position: absolute; left: 50%; top: 50%; width: 16px; height: 16px; margin: -8px 0 0 -8px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1.5px var(--ink); z-index: 1; }
 .orbit .pin::after { content: ''; position: absolute; inset: 3px; border-radius: 50%; background: var(--mag); }
 .orbit .cap { position: absolute; left: 0; bottom: 0; z-index: 2; font-size: 13px; color: var(--ink-2); background: #fffffff0; padding: 3px 8px; }
@@ -232,10 +234,10 @@ select:hover { border-color: var(--ink); }
 .p-sub { margin: 0; color: var(--ink-3); font-size: 14px; }
 .map-wrap { position: relative; height: 440px; overflow: hidden; border: 1px solid var(--rule-2); background: #eef6f5; }
 .map { position: absolute; inset: 0; background: #eef6f5; }
-.map-tools { position: absolute; left: 10px; bottom: 10px; z-index: 500; display: grid; gap: 2px; background: #fffffff0; border: 1px solid var(--rule-2); padding: 6px 12px; font-size: 13.5px; }
+.map-tools { position: absolute; right: 10px; top: 10px; z-index: 500; display: grid; gap: 2px; background: #fffffff0; border: 1px solid var(--rule-2); padding: 6px 12px; font-size: 13.5px; }
 .chk { display: flex; align-items: center; gap: 8px; cursor: pointer; min-height: 30px; }
 .chk input { width: 17px; height: 17px; accent-color: var(--ink); }
-.map-note { position: absolute; right: 10px; top: 10px; z-index: 500; max-width: 260px; background: #fffffff0; border: 1px solid var(--rule-2); padding: 8px 12px; font-size: 13.5px; color: var(--ink-2); }
+.map-note { margin: 10px 0 0; font-size: 14px; line-height: 1.45; color: var(--ink-2); max-width: 68ch; }
 .days { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
 .days input { flex: 1 1 200px; margin: 0; }
 .days output { font-variant-numeric: tabular-nums; font-weight: 500; min-width: 96px; white-space: nowrap; }
